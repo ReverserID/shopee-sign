@@ -8,9 +8,10 @@ RUN mvn -q -DskipTests package && cp target/shopeesign-1.0.jar /shopeesign.jar
 # ---- runtime stage ----
 FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 libgcc-s1 libc6 && rm -rf /var/lib/apt/lists/*
 COPY --from=build /shopeesign.jar /app/shopeesign.jar
-# Shopee APK is only read at startup for dex Java helpers (never served anywhere)
 COPY com.shopee.id/base.apk /app/base.apk
+
 EXPOSE 28953
 ENTRYPOINT ["java", "-Xmx1g", "-jar", "/app/shopeesign.jar"]
 CMD ["28953", "/app/base.apk"]
