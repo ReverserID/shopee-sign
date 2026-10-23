@@ -9,7 +9,8 @@ RUN mvn -q -DskipTests package && cp target/shopeesign-1.0.jar /shopeesign.jar
 FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 libgcc-s1 libc6 unzip && rm -rf /var/lib/apt/lists/*
-COPY --from=build /shopeesign.jar /app/shopeesign.jar
+ COPY --from=build /shopeesign.jar /app/shopeesign.jar
+ COPY com.shopee.id/base.apk /app/base.apk
 RUN mkdir -p /app/natives && cd /app && unzip -o -q shopeesign.jar 'natives/linux_64/*' -d /app/natives-root-tmp 2>/dev/null; \
     if [ -d /app/natives-root-tmp/natives/linux_64 ]; then mv /app/natives-root-tmp/natives/linux_64/* /app/natives/ && rmdir -p /app/natives-root-tmp/natives/linux_64 2>/dev/null; rm -rf /app/natives-root-tmp; ls -la /app/natives/; else echo "no bundled linux_64 natives"; fi
 EXPOSE 28953

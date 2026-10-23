@@ -2,7 +2,8 @@ package id.rev.shopeesign;
 
 import com.github.unidbg.AndroidEmulator;
 import com.github.unidbg.Module;
-import com.github.unidbg.linux.android.AndroidEmulatorBuilder;
+ import com.github.unidbg.arm.backend.DynarmicFactory;
+ import com.github.unidbg.linux.android.AndroidEmulatorBuilder;
 import com.github.unidbg.linux.android.AndroidResolver;
 import com.github.unidbg.linux.android.dvm.DalvikModule;
 import com.github.unidbg.linux.android.dvm.DvmClass;
@@ -35,9 +36,12 @@ public class Server {
         File libshpssdk = extractResource("/libs/libshpssdk.so");
         File libcpp = extractResource("/libs/libc++_shared.so");
 
-        emulator = AndroidEmulatorBuilder.for64Bit()
-                .setProcessName("com.shopee.id")
-                .build();
+         // UnicornBackend's bundled libunicorn_java.so is unloadable on Linux
+         // (undefined helper_div_i32 family); use the Dynarmic backend instead.
+         emulator = AndroidEmulatorBuilder.for64Bit()
+                 .setProcessName("com.shopee.id")
+                 .addBackendFactory(new DynarmicFactory(true))
+                 .build();
         Memory memory = emulator.getMemory();
         memory.setLibraryResolver(new AndroidResolver(23));
         if (apkPath != null) {
@@ -115,10 +119,9 @@ public class Server {
     public static void main(String[] args) throws Exception {
         int port = args.length > 0 ? Integer.parseInt(args[0]) : 28882;
         String apk = args.length > 1 ? args[1] : null;
-        preloadNativeLibs();
-        Server srv = apk == null ? new Server() : new Server(apk);
+         Server srv = apk == null ? new Server() : new Server(apk);
 
-        HttpServer http = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
+         HttpServer http = HttpServer.create(new InetSocketAddress(port), 0);
         http.createContext("/status", (HttpExchange ex) -> reply(ex, 200,
                 "{\"ready\":true,\"engine\":\"unidbg\",\"port\":" + port + "}"));
         http.createContext("/sign", (HttpExchange ex) -> {
@@ -140,24 +143,6 @@ public class Server {
         System.err.println("[ok] unidbg sign server on 127.0.0.1:" + port);
     }
 
-    /** Best-effort explicit load of unidbg native backends before Unicorn initializes. */
-    private static void preloadNativeLibs() {
-        String[] candidates = {
-            "/app/natives/linux_64/libunicorn_java.so",
-            "/app/natives/linux_64/libdynarmic.so",
-            System.getProperty("user.dir") + "/natives/linux_64/libunicorn_java.so",
-        };
-        System.err.println("[native] os=" + System.getProperty("os.name") + "/" + System.getProperty("os.arch")
-                + " tmpdir=" + System.getProperty("java.io.tmpdir"));
-        for (String p : candidates) {
-            try {
-                if (new java.io.File(p).isFile()) { System.load(p); System.err.println("[native] preloaded " + p); }
-            } catch (Throwable t) { System.err.println("[native] preload failed " + p + ": " + t.getMessage()); }
-        }
-        for (String p : new String[]{"/usr/lib/x86_64-linux-gnu/libstdc++.so.6", "/lib/x86_64-linux-gnu/libc.so.6"}) {
-            System.err.println("[native] exists " + p + " = " + new java.io.File(p).exists());
-        }
-    }
     private static void reply(HttpExchange ex, int code, String body) throws IOException {
         byte[] b = body.getBytes(StandardCharsets.UTF_8);
         ex.getResponseHeaders().set("Content-Type", "application/json");
