@@ -1,0 +1,5 @@
+target/
+!target/shopeesign-1.0.jar
+prefs_dump/
+corpus/
+*.log

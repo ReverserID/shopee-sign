@@ -1,0 +1,4 @@
+unidbg-sign/target
+unidbg-sign/prefs_dump
+**/__pycache__
+*.log

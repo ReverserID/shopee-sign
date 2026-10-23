@@ -1,0 +1,14 @@
+services:
+  shopee-sign:
+    build:
+      context: .
+      dockerfile: unidbg-sign/Dockerfile
+    expose:
+      - "28953"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/28953 && printf 'GET /status HTTP/1.0\\r\\n\\r\\n' >&3 && head -c 100 <&3 | grep -q ready"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
