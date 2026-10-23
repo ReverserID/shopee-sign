@@ -16,5 +16,4 @@ RUN mkdir -p /app/natives && cd /app && unzip -o -q shopeesign.jar 'natives/linu
 EXPOSE 28953
 ENTRYPOINT ["java", "-Xmx1g", "-jar", "/app/shopeesign.jar"]
 CMD ["28953", "/app/base.apk"]
-HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
-  CMD sh -c 'exec 3<>/dev/tcp/127.0.0.1/28953 && printf "GET /status HTTP/1.0\r\n\r\n" >&3 && head -c 100 <&3 | grep -q ready'
+ 
