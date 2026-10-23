@@ -1,0 +1,57 @@
+name: build-and-smoke-test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "unidbg-sign/**"
+      - "docker-compose.yml"
+      - ".github/workflows/docker.yml"
+      - "com.shopee.id/base.apk"
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -f unidbg-sign/Dockerfile -t shopee-sign:ci .
+
+      - name: Diagnose native libs in image
+        run: |
+          docker run --rm --entrypoint sh shopee-sign:ci -c \
+            "ls -la /app/natives/linux_64/ ; ldd /app/natives/linux_64/libunicorn_java.so 2>&1 | head -20 ; echo ---; ls -la /app/ | head" || true
+
+      - name: Start sign server
+        run: |
+          docker run -d --name sign-test -p 28953:28953 shopee-sign:ci
+          docker logs -f sign-test &> smoke-server.log &
+          echo $! > follower.pid
+
+      - name: Wait for boot
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf --max-time 5 http://127.0.0.1:28953/status; then echo; echo READY; exit 0; fi
+            sleep 10
+          done
+          echo "SERVER NEVER BECAME READY"; exit 1
+
+      - name: Smoke test /sign
+        run: |
+          curl -sf --max-time 90 -X POST -H 'Content-Type: application/json' \
+            --data '{"url":"https://mall.shopee.co.id/api/v4/pages/bottom_tab_bar","body_b64":""}' \
+            http://127.0.0.1:28953/sign | tee sign.json
+          echo
+          grep -qv '"raw":null' sign.json
+
+      - name: Show server log on failure
+        if: failure()
+        run: |
+          echo "=== docker logs ==="; docker logs sign-test 2>&1 | tail -60
+          echo "=== follower log ==="; tail -40 smoke-server.log
+
+      - name: Cleanup
+        if: always()
+        run: kill $(cat follower.pid) 2>/dev/null; docker rm -f sign-test 2>/dev/null; true
