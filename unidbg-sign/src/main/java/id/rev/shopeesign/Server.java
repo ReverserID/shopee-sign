@@ -122,8 +122,7 @@ public class Server {
          Server srv = apk == null ? new Server() : new Server(apk);
 
          HttpServer http = HttpServer.create(new InetSocketAddress(port), 0);
-        http.createContext("/status", (HttpExchange ex) -> reply(ex, 200,
-                "{\"ready\":true,\"engine\":\"unidbg\",\"port\":" + port + "}"));
+         http.createContext("/status", (HttpExchange ex) -> reply(ex, 200, "{\"ready\":true}"));
         http.createContext("/sign", (HttpExchange ex) -> {
             try {
                 String bodyS = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
