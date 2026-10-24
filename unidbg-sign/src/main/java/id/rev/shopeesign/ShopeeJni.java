@@ -25,6 +25,23 @@ public class ShopeeJni extends AbstractJni {
 
     public ShopeeJni(com.github.unidbg.linux.android.dvm.VM vm) { this.vm = vm; }
 
+    private static volatile byte[] CACHED_LITE_CERT;
+    static byte[] loadLiteCert() {
+        byte[] c = CACHED_LITE_CERT;
+        if (c != null) return c;
+        try (java.io.InputStream in = ShopeeJni.class.getResourceAsStream("/libs/lite_cert.der")) {
+            if (in == null) return new byte[0];
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            in.transferTo(out);
+            c = out.toByteArray();
+            CACHED_LITE_CERT = c;
+            return c;
+        } catch (Throwable t) {
+            System.err.println("[loadLiteCert] " + t);
+            return new byte[0];
+        }
+    }
+
     private static DvmObject<?>[] mockFrames(BaseVM vm) {
         DvmClass el = vm.resolveClass("java/lang/StackTraceElement");
         return new DvmObject<?>[]{
@@ -274,7 +291,7 @@ public class ShopeeJni extends AbstractJni {
             case "android/content/Context->getPackageManager()Landroid/content/pm/PackageManager;":
                 return vm.resolveClass("android/content/pm/PackageManager").newObject(null);
             case "android/content/Context->getPackageName()Ljava/lang/String;":
-                return new StringObject(vm, "com.shopee.id");
+                return new StringObject(vm, "com.shopee.lite.id");
             case "android/content/pm/PackageManager->getInstallerPackageName(Ljava/lang/String;)Ljava/lang/String;":
                 return new StringObject(vm, "com.android.vending");
             case "android/provider/Settings$Secure->getString(Landroid/content/ContentResolver;Ljava/lang/String;)Ljava/lang/String;": {
@@ -484,15 +501,15 @@ public class ShopeeJni extends AbstractJni {
     @Override
     public DvmObject<?> getObjectField(BaseVM vm, DvmObject<?> dvmObject, String signature) {
         if (dvmObject == getPkgInfoObj()) {
-            if (signature.contains("versionName")) return new StringObject(vm, "3.83.36");
+            if (signature.contains("versionName")) return new StringObject(vm, "2.93.61");
             if (signature.contains("applicationInfo")) return getAppInfoObj();
             if (signature.contains("signatures")) {
                 DvmClass sigClass = vm.resolveClass("android/content/pm/Signature");
-                return new ArrayObject(new DvmObject<?>[]{ sigClass.newObject(new byte[]{}) });
+                return new ArrayObject(new DvmObject<?>[]{ sigClass.newObject(loadLiteCert()) });
             }
         }
         if (dvmObject == getAppInfoObj()) {
-            if (signature.contains("sourceDir")) return new StringObject(vm, "/data/app/~~V3p0-a0LXt-fct0rdaQKYQ==/com.shopee.id-dPnC6__TV4z1ESxhqfbScw==/base.apk");
+            if (signature.contains("sourceDir")) return new StringObject(vm, "/data/app/~~5pxTBIHMUOt8PxkNcz2H4A==/com.shopee.lite.id-_denlVao7hl-Wmh46rV3Iw==/base.apk");
         }
         System.err.println("[JNI-UNRESOLVED getObjectField] sig=" + signature);
         return super.getObjectField(vm, dvmObject, signature);
@@ -500,8 +517,8 @@ public class ShopeeJni extends AbstractJni {
 
     @Override
     public int getIntField(BaseVM vm, DvmObject<?> dvmObject, String signature) {
-        if (dvmObject == getPkgInfoObj() && signature.contains("versionCode")) return 38336;
-        if (dvmObject == getAppInfoObj() && signature.contains("flags")) return 38336;
+        if (dvmObject == getPkgInfoObj() && signature.contains("versionCode")) return 29361;
+        if (dvmObject == getAppInfoObj() && signature.contains("flags")) return 29361;
         System.err.println("[JNI-UNRESOLVED getIntField] sig=" + signature);
         return super.getIntField(vm, dvmObject, signature);
     }
