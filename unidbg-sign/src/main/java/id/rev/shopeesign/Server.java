@@ -39,7 +39,7 @@ public class Server {
          // UnicornBackend's bundled libunicorn_java.so is unloadable on Linux
          // (undefined helper_div_i32 family); use the Dynarmic backend instead.
          emulator = AndroidEmulatorBuilder.for64Bit()
-                 .setProcessName("com.shopee.id")
+                 .setProcessName("com.shopee.lite.id")
                  .addBackendFactory(new DynarmicFactory(true))
                  .build();
         Memory memory = emulator.getMemory();
@@ -70,6 +70,28 @@ public class Server {
         } else {
             System.err.println("[ok] anti-emu patch SKIPPED (SKIP_ANTIPATCH set)");
         }
+        if (System.getenv("INIT_SHPSSDK") != null) {
+            try {
+                initShpssdk();
+            } catch (Throwable t) {
+                System.err.println("[init warn] " + t);
+            }
+        }
+    }
+
+    private void initShpssdk() {
+        // Mock SHPSSDK.Builder(context).appId(...).build() — needed for Lite's
+        // native sign to produce non-null output. Context comes from our JNI mock.
+        DvmClass ctxClass = vm.resolveClass("android/content/Context");
+        DvmObject<?> ctx = ctxClass.newObject(null);
+        DvmClass sdk = vm.resolveClass("com/shopee/shpssdk/SHPSSDK");
+        DvmClass builderClass = vm.resolveClass("com/shopee/shpssdk/SHPSSDK$Builder");
+        DvmObject<?> builder = builderClass.newObject(ctx);
+        // Builder.appId(13)
+        try { builderClass.callJniMethodObject(emulator, "appId(I)Lcom/shopee/shpssdk/SHPSSDK$Builder;", builder, 13); } catch (Throwable t) { System.err.println("[init] appId " + t); }
+        // Builder.build()
+        builderClass.callJniMethod(emulator, "build()V", builder);
+        System.err.println("[ok] SHPSSDK.Builder.build() invoked");
     }
 
     private volatile String lastSignErr;

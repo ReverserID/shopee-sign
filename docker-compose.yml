@@ -5,8 +5,7 @@ services:
       dockerfile: unidbg-sign/Dockerfile
     expose:
       - "28953"
-    # Anti-emu patch has hardcoded main-app offset; disable patching to let
-    # mocked Throwable.getStackTrace frames pass the string check.
-    # SKIP_ANTIPATCH removed: let mockFrames handle the anti-emu check since
-    # the hardcoded offset only works for the main app .so.
+    environment:
+      - SKIP_ANTIPATCH=1
+      - INIT_SHPSSDK=1
     restart: unless-stopped
