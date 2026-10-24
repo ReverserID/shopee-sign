@@ -39,7 +39,7 @@ public class Server {
          // UnicornBackend's bundled libunicorn_java.so is unloadable on Linux
          // (undefined helper_div_i32 family); use the Dynarmic backend instead.
          emulator = AndroidEmulatorBuilder.for64Bit()
-                 .setProcessName("com.shopee.lite.id")
+                 .setProcessName("com.shopee.id")
                  .addBackendFactory(new DynarmicFactory(true))
                  .build();
         Memory memory = emulator.getMemory();

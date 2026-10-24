@@ -5,7 +5,7 @@ services:
       dockerfile: unidbg-sign/Dockerfile
     expose:
       - "28953"
-    environment:
-      - SKIP_ANTIPATCH=1
-      - INIT_SHPSSDK=1
+    # Signer runs main-app config (com.shopee.id).
+    # Lite variant blocked on SHPSSDK init (requires Dalvik method lookup
+    # that unidbg can't satisfy without full class loading).
     restart: unless-stopped
