@@ -127,7 +127,14 @@ public class Server {
         }
     }
 
+    private static final java.io.ByteArrayOutputStream STDERR_BUF = new java.io.ByteArrayOutputStream(1024 * 1024);
+
     public static void main(String[] args) throws Exception {
+        java.io.PrintStream origErr = System.err;
+        System.setErr(new java.io.PrintStream(new java.io.OutputStream() {
+            @Override public void write(int b) { origErr.write(b); synchronized (STDERR_BUF) { STDERR_BUF.write(b); if (STDERR_BUF.size() > 900_000) { byte[] cur = STDERR_BUF.toByteArray(); STDERR_BUF.reset(); STDERR_BUF.write(cur, cur.length - 500_000, 500_000); } } }
+            @Override public void write(byte[] b, int o, int l) { origErr.write(b, o, l); synchronized (STDERR_BUF) { STDERR_BUF.write(b, o, l); if (STDERR_BUF.size() > 900_000) { byte[] cur = STDERR_BUF.toByteArray(); STDERR_BUF.reset(); STDERR_BUF.write(cur, cur.length - 500_000, 500_000); } } }
+        }, true));
         int port = args.length > 0 ? Integer.parseInt(args[0]) : 28882;
         String apk = args.length > 1 ? args[1] : null;
          Server srv = apk == null ? new Server() : new Server(apk);
@@ -152,6 +159,13 @@ public class Server {
             } catch (Throwable t) {
                 t.printStackTrace();
                 reply(ex, 500, "{\"ok\":false,\"error\":" + quote(t.toString()) + "}");
+            }
+        });
+        http.createContext("/debug", (HttpExchange ex) -> {
+            synchronized (STDERR_BUF) {
+                byte[] b = STDERR_BUF.toByteArray();
+                int tail = Math.min(b.length, 20_000);
+                reply(ex, 200, "{\"len\":" + b.length + ",\"tail\":" + quote(new String(b, b.length - tail, tail, StandardCharsets.UTF_8)) + "}");
             }
         });
         http.start();
