@@ -74,18 +74,38 @@ public class ShopeeJni extends AbstractJni {
     }
 
     private DvmObject<?> callStatic(BaseVM vm, DvmClass dvmClass, String signature, VarArg va, VaList vl) {
+        // vuwuuuvv(int key, Object arg): SDK state dispatcher. Key 74 = AppsFlyer UID
+        // (case 48: AppsFlyerLib.getInstance().getAppsFlyerUID). Return the real UID
+        // from APPSFLYER_UID env when present so the envelope carries device identity.
+        // Key 78 has no case in the 2-arg switch (app also gets null) -> fall through.
+        if (signature.contains("wvvvuwwu->vuwuuuvv(ILjava/lang/Object;)")) {
+            int key = Integer.MIN_VALUE;
+            try { key = (va != null) ? va.getIntArg(0) : vl.getIntArg(0); } catch (Throwable ignored) {}
+            System.err.println("[OPCALL] vuwuuuvv key=" + key);
+            if (key == 74) {
+                String uid = System.getenv("APPSFLYER_UID");
+                if (uid != null && !uid.isEmpty()) {
+                    System.err.println("[OPCALL] vuwuuuvv(74) -> AppsFlyer UID from env");
+                    return new com.github.unidbg.linux.android.dvm.StringObject(vm, uid);
+                }
+            }
+            return null;
+        }
         if (signature.contains("wvvvuwwu->") || signature.contains("wvvvuvvv") || signature.contains("wwuwuvvwv")
                 || signature.contains("vwwuwuwvu") || signature.contains("uuuwuwwwv")) {
-            StringBuilder sb = new StringBuilder("[OPCALL] ").append(signature).append(" args=[");
-            try {
-                for (int i = 0; i < 4; i++) {
-                    try { Object o = (va != null) ? va.getObjectArg(i) : null; sb.append(o == null ? "null" : abbreviate(o)); sb.append(','); }
-                    catch (Throwable ignored) { try { sb.append("i").append(i).append('=').append(va != null ? va.getIntArg(i) : vl.getIntArg(i)); sb.append(','); } catch (Throwable ignored2) { break; } }
-                }
-            } catch (Throwable ignored) {}
-            sb.append(']');
-            System.err.println(sb.toString());
-            return null;
+             StringBuilder sb = new StringBuilder("[OPCALL] ").append(signature).append(" args=[");
+             try {
+                 int key = Integer.MIN_VALUE;
+                 try { key = (va != null) ? va.getIntArg(0) : vl.getIntArg(0); } catch (Throwable ignored) {}
+                 sb.append("key=").append(key == Integer.MIN_VALUE ? "?" : key).append(',');
+                 for (int i = 0; i < 3; i++) {
+                     try { Object o = (va != null) ? va.getObjectArg(i) : vl.getObjectArg(i); sb.append(o == null ? "null" : abbreviate(o)); sb.append(','); }
+                     catch (Throwable ignored) { break; }
+                 }
+             } catch (Throwable ignored) {}
+             sb.append(']');
+             System.err.println(sb.toString());
+             return null;
         }
         switch (signature) {
             case "android/app/ActivityThread->currentActivityThread()Landroid/app/ActivityThread;":
@@ -257,6 +277,15 @@ public class ShopeeJni extends AbstractJni {
                 return new StringObject(vm, "com.shopee.id");
             case "android/content/pm/PackageManager->getInstallerPackageName(Ljava/lang/String;)Ljava/lang/String;":
                 return new StringObject(vm, "com.android.vending");
+            case "android/provider/Settings$Secure->getString(Landroid/content/ContentResolver;Ljava/lang/String;)Ljava/lang/String;": {
+                String key = argString(va, vl, 1);
+                if ("android_id".equals(key)) {
+                    String id = System.getenv("ANDROID_ID");
+                    return new StringObject(vm, (id == null || id.isEmpty()) ? "f42963ccc6ef01dd" : id);
+                }
+                System.err.println("[SETTINGS] unhandled key=" + key);
+                return new StringObject(vm, "");
+            }
             case "android/content/Context->getContentResolver()Landroid/content/ContentResolver;":
                 return vm.resolveClass("android/content/ContentResolver").newObject(null);
             case "android/content/pm/PackageManager->getPackageInfo(Ljava/lang/String;I)Landroid/content/pm/PackageInfo;":
@@ -273,6 +302,7 @@ public class ShopeeJni extends AbstractJni {
                 String key = argString(va, vl, 0);
                 String def = argString(va, vl, 1);
                 Object v = PrefStore.get(file).get(key);
+                if (System.getenv("PREFTRACE") != null) System.err.println("[PREF] getString " + file + "/" + key + " -> " + (v == null ? "MISS" : "hit:" + abbreviate(v)));
                 return new StringObject(vm, v == null ? def : String.valueOf(v));
             }
             case "android/content/SharedPreferences->getStringSet(Ljava/lang/String;Ljava/util/Set;)Ljava/util/Set;": {
@@ -330,6 +360,7 @@ public class ShopeeJni extends AbstractJni {
                 String key = argString(va, vl, 0);
                 int def = argInt(va, vl, 1);
                 Object v = PrefStore.get(file).get(key);
+                if (System.getenv("PREFTRACE") != null) System.err.println("[PREF] getInt " + file + "/" + key + " -> " + (v == null ? "MISS" : v));
                 return v == null ? def : ((Number) v).intValue();
             }
             default:
@@ -355,6 +386,7 @@ public class ShopeeJni extends AbstractJni {
                 String key = argString(va, vl, 0);
                 long def = argLong(va, vl, 1);
                 Object v = PrefStore.get(file).get(key);
+                if (System.getenv("PREFTRACE") != null) System.err.println("[PREF] getLong " + file + "/" + key + " -> " + (v == null ? "MISS" : v));
                 return v == null ? def : ((Number) v).longValue();
             }
             default:
@@ -381,12 +413,15 @@ public class ShopeeJni extends AbstractJni {
                 String key = argString(va, vl, 0);
                 boolean def = argBool(va, vl, 1);
                 Object v = PrefStore.get(file).get(key);
+                if (System.getenv("PREFTRACE") != null) System.err.println("[PREF] getBool " + file + "/" + key + " -> " + (v == null ? "MISS" : v));
                 return v == null ? def : (Boolean) v;
             }
             case "android/content/SharedPreferences->contains(Ljava/lang/String;)Z": {
                 String file = String.valueOf(dvmObject.getValue());
                 String key = argString(va, vl, 0);
-                return PrefStore.get(file).containsKey(key);
+                boolean hit = PrefStore.get(file).containsKey(key);
+                if (System.getenv("PREFTRACE") != null) System.err.println("[PREF] contains " + file + "/" + key + " -> " + hit);
+                return hit;
             }
             default:
                 System.err.println("[JNI-UNRESOLVED callBool] sig=" + signature);
@@ -394,10 +429,43 @@ public class ShopeeJni extends AbstractJni {
         }
     }
 
+    private static final java.util.Map<String,String> BUILD_PROPS = buildProps();
+    private static java.util.Map<String,String> buildProps() {
+        java.util.Map<String,String> m = new java.util.HashMap<>();
+        m.put("MANUFACTURER", "INFINIX");
+        m.put("BRAND", "Infinix");
+        m.put("MODEL", "Infinix X6873");
+        m.put("DEVICE", "Infinix-X6873");
+        m.put("PRODUCT", "tssi_64_64only_armv82_infinix");
+        m.put("HARDWARE", "mt6765");
+        m.put("BOARD", "tssi_64_64only_armv82_infinix");
+        m.put("FINGERPRINT", "Infinix/X6873-OP/Infinix-X6873:15/AP3A.240905.015.A2/165010:user/release-keys");
+        m.put("ID", "AP3A.240905.015.A2");
+        m.put("DISPLAY", "X6873-15.1.2.165SP07(OP001PF001AZ)");
+        m.put("TAGS", "release-keys");
+        m.put("TYPE", "user");
+        m.put("USER", "android");
+        m.put("HOST", "android");
+        m.put("TIME", "1650100000000");
+        m.put("RADIO", "unknown");
+        m.put("BOOTLOADER", "unknown");
+        m.put("CPU_ABI", "arm64-v8a");
+        m.put("CPU_ABI2", "");
+        m.put("SERIAL", "unknown");
+        m.put("VERSION.RELEASE", "15");
+        m.put("VERSION.INCREMENTAL", "165010");
+        m.put("VERSION.CODENAME", "REL");
+        return m;
+    }
+
     @Override
     public DvmObject<?> getStaticObjectField(BaseVM vm, DvmClass dvmClass, String signature) {
         if (signature.startsWith("android/os/Build->") || signature.startsWith("android/os/Build$VERSION->")) {
-            return new StringObject(vm, "unidbg");
+            int a = signature.indexOf("->") + 2, b = signature.indexOf(':');
+            String field = (a > 1 && b > a) ? signature.substring(a, b) : signature;
+            String v = BUILD_PROPS.get(field);
+            if (v == null) System.err.println("[BUILD] unknown field " + field + " (using generic)");
+            return new StringObject(vm, v != null ? v : "Infinix X6873");
         }
         System.err.println("[JNI-UNRESOLVED getStaticObjectField] sig=" + signature);
         return super.getStaticObjectField(vm, dvmClass, signature);

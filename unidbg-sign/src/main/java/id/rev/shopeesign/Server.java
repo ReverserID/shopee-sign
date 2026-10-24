@@ -65,7 +65,11 @@ public class Server {
         System.err.println("[ok] libshpssdk base=0x" + Long.toHexString(module.base) + " size=0x" + Long.toHexString(module.size));
 
         signClass = vm.resolveClass("com/shopee/shpssdk/wvvvuwwu");
-        patchAntiEmu(m);
+        if (System.getenv("SKIP_ANTIPATCH") == null) {
+            patchAntiEmu(m);
+        } else {
+            System.err.println("[ok] anti-emu patch SKIPPED (SKIP_ANTIPATCH set)");
+        }
     }
 
     public String sign(String url, byte[] body) {
