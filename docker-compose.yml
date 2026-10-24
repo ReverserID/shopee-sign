@@ -5,4 +5,6 @@ services:
       dockerfile: unidbg-sign/Dockerfile
     expose:
       - "28953"
+    environment:
+      - SKIP_ANTIPATCH=1
     restart: unless-stopped
