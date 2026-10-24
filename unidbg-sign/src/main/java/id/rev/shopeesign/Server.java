@@ -39,7 +39,7 @@ public class Server {
          // UnicornBackend's bundled libunicorn_java.so is unloadable on Linux
          // (undefined helper_div_i32 family); use the Dynarmic backend instead.
          emulator = AndroidEmulatorBuilder.for64Bit()
-                 .setProcessName("com.shopee.id")
+                 .setProcessName("com.shopee.lite.id")
                  .addBackendFactory(new DynarmicFactory(true))
                  .build();
         Memory memory = emulator.getMemory();
@@ -72,20 +72,27 @@ public class Server {
         }
     }
 
+    private volatile String lastSignErr;
+
     public String sign(String url, byte[] body) {
         if (body == null) body = new byte[0];
         ByteArray urlArr = new ByteArray(vm, url.getBytes(StandardCharsets.UTF_8));
         ByteArray bodyArr = new ByteArray(vm, body);
         DvmObject<?> ret = null;
+        lastSignErr = null;
         try {
             ret = signClass.callStaticJniMethodObject(
                     emulator, "vuwuuwvw([B[B)Ljava/lang/String;", urlArr, bodyArr);
         } catch (Throwable t) {
-            System.err.println("[sign error]");
-            t.printStackTrace(System.err);
+            java.io.StringWriter sw = new java.io.StringWriter();
+            t.printStackTrace(new java.io.PrintWriter(sw));
+            lastSignErr = sw.toString();
+            System.err.println("[sign error] " + lastSignErr);
         }
         return ret == null ? null : (String) ret.getValue();
     }
+
+    public String getLastSignError() { return lastSignErr; }
 
     /**
      * The stack-trace / anti-emulation helper lives at libshpssdk.so+0xd7184
@@ -135,7 +142,12 @@ public class Server {
                 byte[] body = (b64 == null || b64.isEmpty()) ? new byte[0] : Base64.getDecoder().decode(b64);
                 synchronized (srv) {
                     String json = srv.sign(url, body);
-                    reply(ex, 200, "{\"ok\":true,\"raw\":" + quote(json) + "}");
+                    String err = srv.getLastSignError();
+                    if (json != null) {
+                        reply(ex, 200, "{\"ok\":true,\"raw\":" + quote(json) + "}");
+                    } else {
+                        reply(ex, 200, "{\"ok\":false,\"raw\":null,\"err\":" + quote(err) + "}");
+                    }
                 }
             } catch (Throwable t) {
                 t.printStackTrace();
