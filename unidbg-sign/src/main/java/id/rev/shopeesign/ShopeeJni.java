@@ -291,7 +291,7 @@ public class ShopeeJni extends AbstractJni {
             case "android/content/Context->getPackageManager()Landroid/content/pm/PackageManager;":
                 return vm.resolveClass("android/content/pm/PackageManager").newObject(null);
             case "android/content/Context->getPackageName()Ljava/lang/String;":
-                return new StringObject(vm, "com.shopee.lite.id");
+                return new StringObject(vm, "com.shopee.id");
             case "android/content/pm/PackageManager->getInstallerPackageName(Ljava/lang/String;)Ljava/lang/String;":
                 return new StringObject(vm, "com.android.vending");
             case "android/provider/Settings$Secure->getString(Landroid/content/ContentResolver;Ljava/lang/String;)Ljava/lang/String;": {
