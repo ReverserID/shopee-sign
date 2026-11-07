@@ -108,10 +108,10 @@ public class ShopeeJni extends AbstractJni {
             }
             return null;
         }
-        if (signature.contains("wvvvuwwu->") || signature.contains("wvvvuvvv") || signature.contains("wwuwuvvwv")
-                || signature.contains("vwwuwuwvu") || signature.contains("uuuwuwwwv")) {
+        if (!signature.contains("vuwuuwvw") && (signature.contains("wvvvuwwu->") || signature.contains("wvvvuvvv") || signature.contains("wwuwuvvwv")
+                || signature.contains("vwwuwuwvu") || signature.contains("uuuwuwwwv"))) {
              StringBuilder sb = new StringBuilder("[OPCALL] ").append(signature).append(" args=[");
-             try {
+            try {
                  int key = Integer.MIN_VALUE;
                  try { key = (va != null) ? va.getIntArg(0) : vl.getIntArg(0); } catch (Throwable ignored) {}
                  sb.append("key=").append(key == Integer.MIN_VALUE ? "?" : key).append(',');
@@ -291,7 +291,7 @@ public class ShopeeJni extends AbstractJni {
             case "android/content/Context->getPackageManager()Landroid/content/pm/PackageManager;":
                 return vm.resolveClass("android/content/pm/PackageManager").newObject(null);
             case "android/content/Context->getPackageName()Ljava/lang/String;":
-                return new StringObject(vm, "com.shopee.id");
+                return new StringObject(vm, "com.shopee.lite.id");
             case "android/content/pm/PackageManager->getInstallerPackageName(Ljava/lang/String;)Ljava/lang/String;":
                 return new StringObject(vm, "com.android.vending");
             case "android/provider/Settings$Secure->getString(Landroid/content/ContentResolver;Ljava/lang/String;)Ljava/lang/String;": {

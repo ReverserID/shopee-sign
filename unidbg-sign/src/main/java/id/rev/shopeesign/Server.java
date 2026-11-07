@@ -2,7 +2,7 @@ package id.rev.shopeesign;
 
 import com.github.unidbg.AndroidEmulator;
 import com.github.unidbg.Module;
- import com.github.unidbg.arm.backend.DynarmicFactory;
+ import com.github.unidbg.arm.backend.Unicorn2Factory;
  import com.github.unidbg.linux.android.AndroidEmulatorBuilder;
 import com.github.unidbg.linux.android.AndroidResolver;
 import com.github.unidbg.linux.android.dvm.DalvikModule;
@@ -39,8 +39,8 @@ public class Server {
          // UnicornBackend's bundled libunicorn_java.so is unloadable on Linux
          // (undefined helper_div_i32 family); use the Dynarmic backend instead.
          emulator = AndroidEmulatorBuilder.for64Bit()
-                 .setProcessName("com.shopee.id")
-                 .addBackendFactory(new DynarmicFactory(true))
+                 .setProcessName("com.shopee.lite.id")
+                 .addBackendFactory(new Unicorn2Factory(true))
                  .build();
         Memory memory = emulator.getMemory();
         memory.setLibraryResolver(new AndroidResolver(23));
@@ -135,6 +135,14 @@ public class Server {
         };
         emulator.getBackend().mem_write(base + 0xd7184, stub);
         System.err.println("[ok] patched anti-emu @0x" + Long.toHexString(base + 0xd7184));
+        // 0x19446c: `blr x8` = CallObjectMethodV (anti-emu stack trace check)
+        // Replace with `mov x0, #0` to skip the JNI call and return null gracefully
+        // without breaking the actual signing logic in the rest of the function.
+        byte[] mov_x0_0 = new byte[]{
+            (byte)0x00, (byte)0x00, (byte)0x80, (byte)0xd2  // mov x0, #0
+        };
+        emulator.getBackend().mem_write(base + 0x19446c, mov_x0_0);
+        System.err.println("[ok] patched anti-emu @0x" + Long.toHexString(base + 0x19446c) + " (mov x0,#0; skip CallObjectMethodV)");
     }
 
     private static File extractResource(String name) throws IOException {
